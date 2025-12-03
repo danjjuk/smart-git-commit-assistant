@@ -1,0 +1,3 @@
+default_type: "feat"
+default_scope: "core"
+max_summary_length: 72
