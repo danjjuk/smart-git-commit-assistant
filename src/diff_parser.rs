@@ -1,4 +1,5 @@
-use anyhow::{Result, Context};
+use anyhow::{Result, Context, anyhow};
+use std::process::Command;
 
 #[derive(Debug)]
 pub struct FileDiff {
@@ -88,4 +89,19 @@ fn total_additions(files: &[FileDiff]) -> usize {
 
 fn total_deletions(files: &[FileDiff]) -> usize {
     files.iter().map(|f| f.deletions.len()).sum()
+}
+
+/// Get staged diff from git and parse it into structured file diffs
+pub fn get_staged_diff() -> Result<Vec<FileDiff>> {
+    let output = Command::new("git")
+        .args(["diff", "--staged"])
+        .output()
+        .context("Failed to execute git diff")?;
+
+    if !output.status.success() {
+        return Err(anyhow!("Git diff command failed"));
+    }
+
+    let diff_text = String::from_utf8_lossy(&output.stdout).to_string();
+    parse_git_diff(&diff_text)
 }

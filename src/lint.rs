@@ -1,6 +1,6 @@
 use anyhow::Result;
 
-use super::config::{load_config, validate_commit_history}; // assuming you have config loader
+use super::config::load_config;
 
 pub fn run() -> Result<()> {
     let config = load_config()?;

@@ -11,13 +11,20 @@ pub struct SgcaConfig {
 }
 
 pub fn load_config() -> Result<SgcaConfig> {
-    let yaml = fs::read_to_string(".sgca.yml")
-        .context("Could not read .sgca.yml config")?;
-
-    let cfg: SgcaConfig = serde_yaml::from_str(&yaml)
-        .context("Invalid config format")?;
-
-    Ok(cfg)
+    match fs::read_to_string(".sgca.yml") {
+        Ok(yaml) => {
+            serde_yaml::from_str(&yaml)
+                .context("Invalid .sgca.yml config format")
+        }
+        Err(_) => {
+            // Return default config if file not found
+            Ok(SgcaConfig {
+                default_type: "chore".to_string(),
+                default_scope: "core".to_string(),
+                max_summary_length: 72,
+            })
+        }
+    }
 }
 
 pub fn validate_commit_history(cfg: &SgcaConfig) -> Result<()> {
