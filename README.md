@@ -28,11 +28,40 @@ A privacy-first, local AI tool that generates perfect commit messages and enforc
    ```
 
 ### Configuration
-Create a `.sgca.yml` file in your project root. Example:
+Create a `.sgca.yml` file in your project root. The tool will use sensible defaults if the file is missing.
+
+**Example `.sgca.yml`:**
 ```yaml
+# Default commit type to use
 default_type: feat
+
+# Default scope for commits (optional)
 default_scope: core
+
+# Maximum summary length for commit messages
 max_summary_length: 72
+
+# Commit message validation rules
+rules:
+  # Enforce scope usage in commits
+  enforce_scopes: false
+  
+  # Allowed scopes for commits (optional)
+  allowed_scopes:
+    - core
+    - ui
+    - api
+    - docs
+```
+
+**Default Configuration** (used if `.sgca.yml` is not present):
+```yaml
+default_type: chore
+default_scope: null
+max_summary_length: 72
+rules:
+  enforce_scopes: false
+  allowed_scopes: null
 ```
 
 ## Usage

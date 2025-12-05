@@ -27,12 +27,42 @@
    ```
 
 ### Configuration
-Create a `.sgca.yml` file in your project root. Example:
+Create a `.sgca.yml` file in your project root. The tool uses sensible defaults if the file is missing.
+
+**Full Configuration Example:**
+```yaml
+# Default commit type to use when suggestions are generated
+default_type: feat
+
+# Default scope for commits (optional)
+default_scope: core
+
+# Maximum summary length for commit messages
+max_summary_length: 72
+
+# Commit message validation rules
+rules:
+  # Enforce scope usage in commits
+  enforce_scopes: false
+  
+  # Allowed scopes for commits (optional)
+  allowed_scopes:
+    - core
+    - ui
+    - api
+    - docs
+```
+
+**Minimal Configuration:**
 ```yaml
 default_type: feat
-default_scope: core
 max_summary_length: 72
 ```
+
+If no `.sgca.yml` is present, the tool defaults to:
+- `default_type`: chore
+- `max_summary_length`: 72
+- `rules.enforce_scopes`: false
 
 ## Usage
 

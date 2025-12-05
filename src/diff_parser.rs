@@ -13,41 +13,20 @@ pub fn parse_git_diff(diff: &str) -> Result<Vec<FileDiff>> {
     let mut current_file: Option<FileDiff> = None;
 
     for line in diff.lines() {
-        // Start of a new file section
         if line.starts_with("diff --git") {
             if let Some(file) = current_file.take() {
                 files.push(file);
             }
-
-            // Extract file path from "diff --git a/path b/path"
-            let parts: Vec<&str> = line.split_whitespace().collect();
-            let file_path = parts
-                .get(2)
-                .unwrap_or(&"a/unknown")
-                .trim_start_matches("a/")
-                .to_string();
-
-            current_file = Some(FileDiff {
-                file_path,
-                additions: Vec::new(),
-                deletions: Vec::new(),
-            });
-        }
-
-        // Addition
-        if let Some(f) = current_file.as_mut() {
+            current_file = Some(extract_file_diff(line));
+        } else if let Some(ref mut f) = current_file {
             if line.starts_with('+') && !line.starts_with("+++ ") {
                 f.additions.push(line[1..].to_string());
-            }
-
-            // Deletion
-            if line.starts_with('-') && !line.starts_with("--- ") {
+            } else if line.starts_with('-') && !line.starts_with("--- ") {
                 f.deletions.push(line[1..].to_string());
             }
         }
     }
 
-    // Push last file
     if let Some(file) = current_file.take() {
         files.push(file);
     }
@@ -55,32 +34,53 @@ pub fn parse_git_diff(diff: &str) -> Result<Vec<FileDiff>> {
     Ok(files)
 }
 
+/// Extract file path from diff --git header line
+fn extract_file_diff(line: &str) -> FileDiff {
+    let file_path = line
+        .split_whitespace()
+        .nth(2)
+        .unwrap_or("a/unknown")
+        .trim_start_matches("a/")
+        .to_string();
+
+    FileDiff {
+        file_path,
+        additions: Vec::new(),
+        deletions: Vec::new(),
+    }
+}
+
 pub fn summarize_diff(files: &[FileDiff]) -> String {
     if files.is_empty() {
         return "chore: update".into();
     }
 
-    let mut summary = String::new();
+    let commit_type = determine_commit_type(files);
+    let file_summary = build_file_summary(files);
 
-    for f in files {
-        summary.push_str(&format!(
-            "{}: +{} / -{}\n",
-            f.file_path,
-            f.additions.len(),
-            f.deletions.len()
-        ));
-    }
+    format!("{}: update files\n\n{}", commit_type, file_summary.trim())
+}
 
-    // Simple heuristic for commit type
-    let commit_type = if total_additions(files) > total_deletions(files) {
+/// Determine commit type based on additions vs deletions
+fn determine_commit_type(files: &[FileDiff]) -> &'static str {
+    let adds = total_additions(files);
+    let dels = total_deletions(files);
+
+    if adds > dels {
         "feat"
-    } else if total_deletions(files) > total_additions(files) {
+    } else if dels > adds {
         "refactor"
     } else {
         "chore"
-    };
+    }
+}
 
-    format!("{}: update files\n\n{}", commit_type, summary.trim())
+/// Build a summary of file changes
+fn build_file_summary(files: &[FileDiff]) -> String {
+    files
+        .iter()
+        .map(|f| format!("{}: +{} / -{}\n", f.file_path, f.additions.len(), f.deletions.len()))
+        .collect::<String>()
 }
 
 fn total_additions(files: &[FileDiff]) -> usize {

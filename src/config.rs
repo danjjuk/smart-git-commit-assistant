@@ -1,34 +1,47 @@
-use serde::{Serialize, Deserialize};
-use serde_yaml;
-use anyhow::{Result, Context};
+use anyhow::{Context, Result};
+use serde::Deserialize;
 use std::fs;
 
-#[derive(Debug, Serialize, Deserialize)]
-pub struct SgcaConfig {
-    pub default_type: String,
-    pub default_scope: String,
-    pub max_summary_length: usize,
+#[derive(Debug, Deserialize)]
+pub struct RulesConfig {
+    pub enforce_scopes: Option<bool>,
+    pub allowed_scopes: Option<Vec<String>>,
 }
 
-pub fn load_config() -> Result<SgcaConfig> {
-    match fs::read_to_string(".sgca.yml") {
-        Ok(yaml) => {
-            serde_yaml::from_str(&yaml)
-                .context("Invalid .sgca.yml config format")
-        }
-        Err(_) => {
-            // Return default config if file not found
-            Ok(SgcaConfig {
-                default_type: "chore".to_string(),
-                default_scope: "core".to_string(),
-                max_summary_length: 72,
-            })
+#[derive(Debug, Deserialize)]
+pub struct Config {
+    pub default_type: Option<String>,
+    pub default_scope: Option<String>,
+    pub max_summary_length: Option<usize>,
+    pub rules: Option<RulesConfig>,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            default_type: Some("chore".into()),
+            default_scope: None,
+            max_summary_length: Some(72),
+            rules: Some(RulesConfig {
+                enforce_scopes: Some(false),
+                allowed_scopes: None,
+            }),
         }
     }
 }
 
-pub fn validate_commit_history(cfg: &SgcaConfig) -> Result<()> {
-    // Placeholder: later, walk git log and enforce rules
-    println!("Validating commit history with {:?}", cfg);
-    Ok(())
+pub fn load_config() -> Result<Config> {
+    let path = ".sgca.yml";
+
+    if !std::path::Path::new(path).exists() {
+        return Ok(Config::default());
+    }
+
+    let data = fs::read_to_string(path)
+        .with_context(|| format!("Failed to read {}", path))?;
+
+    let parsed: Config = serde_yaml::from_str(&data)
+        .context("Failed to parse .sgca.yml")?;
+
+    Ok(parsed)
 }

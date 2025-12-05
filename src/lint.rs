@@ -1,19 +1,20 @@
 use anyhow::Result;
-
-use super::config::load_config;
+use crate::config::load_config;
 
 pub fn run() -> Result<()> {
     let config = load_config()?;
 
-    println!("SGCA Lint Results");
-    println!("-------------------");
-    println!("Configuration Loaded:");
-    println!("  default_type: {}", config.default_type);
-    println!("  default_scope: {}", config.default_scope);
-    println!("  max_summary_length: {}", config.max_summary_length);
+    println!("Checking commit message rules…");
+    
+    if let Some(rules) = &config.rules {
+        if let Some(scopes) = &rules.allowed_scopes {
+            println!("Allowed scopes: {:?}", scopes);
+        }
+        if let Some(enforce) = rules.enforce_scopes {
+            println!("Enforce scopes: {}", enforce);
+        }
+    }
 
-    // TODO: Validate commit messages or enforce rules
-    println!("\n(No linting rules implemented yet.)");
-
+    println!("No linting logic implemented yet.");
     Ok(())
 }
