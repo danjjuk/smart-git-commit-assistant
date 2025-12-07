@@ -105,6 +105,16 @@ fn detect_commit_type(files: &[FileDiff]) -> CommitType {
         return CommitType::Fix;
     }
 
+    // Detect perf commits - optimization related
+    if has_perf_keywords(files) {
+        return CommitType::Perf;
+    }
+
+    // Detect CI/CD commits BEFORE test (since .github/workflows/ contains "test")
+    if files.iter().any(|f| is_ci_file(&f.file_path)) {
+        return CommitType::Ci;
+    }
+
     // Detect docs commits
     if all_files_match_pattern(files, |f| is_docs_file(&f.file_path)) {
         return CommitType::Docs;
@@ -115,24 +125,14 @@ fn detect_commit_type(files: &[FileDiff]) -> CommitType {
         return CommitType::Test;
     }
 
-    // Detect CI/CD commits
-    if all_files_match_pattern(files, |f| is_ci_file(&f.file_path)) {
-        return CommitType::Ci;
-    }
-
-    // Detect build commits
-    if all_files_match_pattern(files, |f| is_build_file(&f.file_path)) {
+    // Detect build commits - must contain build system changes
+    if files.iter().any(|f| is_build_file(&f.file_path)) {
         return CommitType::Build;
     }
 
     // Detect style commits - only whitespace/formatting changes
     if is_style_only_change(files) {
         return CommitType::Style;
-    }
-
-    // Detect perf commits - optimization related
-    if has_perf_keywords(files) {
-        return CommitType::Perf;
     }
 
     // Detect refactor commits - more deletions than additions
@@ -149,29 +149,60 @@ fn detect_commit_type(files: &[FileDiff]) -> CommitType {
 }
 
 /// Check if files contain error/bug fix related keywords
+/// Only detects actual bug fixes, not code about bug detection
 fn has_error_keywords(files: &[FileDiff]) -> bool {
-    let keywords = [
-        "error", "fix", "bug", "crash", "panic", "exception", "handle",
-        "catch", "throw", "return err", "invalid", "null check",
-    ];
+    // Only check actual source code files, not test/build/ci
+    let actual_code_files: Vec<_> = files
+        .iter()
+        .filter(|f| {
+            !is_test_file(&f.file_path) && 
+            !is_build_file(&f.file_path) &&
+            !is_ci_file(&f.file_path) && 
+            !is_docs_file(&f.file_path)
+        })
+        .collect();
 
-    files.iter().any(|f| {
+    actual_code_files.iter().any(|f| {
+        // Only count significant additions (not one-liners or strings)
         f.additions.iter().any(|line| {
-            keywords.iter().any(|kw| line.to_lowercase().contains(kw))
+            let lower = line.to_lowercase();
+            // Skip anything that looks like metadata or string literals
+            if line.len() < 20 || line.contains("[") || line.contains("\"") || 
+               line.contains("//") || line.contains("/*") || !line.contains(char::is_alphanumeric) {
+                return false;
+            }
+            // Real bug fixes usually involve actual statements
+            (lower.contains("crash") || lower.contains("bug")) &&
+            (lower.contains("if") || lower.contains("match") || lower.contains("handle"))
         })
     })
 }
 
 /// Check if files contain performance related keywords
 fn has_perf_keywords(files: &[FileDiff]) -> bool {
-    let keywords = [
-        "performance", "optimize", "cache", "memory", "speed", "faster",
-        "efficient", "loop", "algorithm", "benchmark",
-    ];
+    // Only check actual source code files, not test/build/ci
+    let actual_code_files: Vec<_> = files
+        .iter()
+        .filter(|f| {
+            !is_test_file(&f.file_path) && 
+            !is_build_file(&f.file_path) &&
+            !is_ci_file(&f.file_path) && 
+            !is_docs_file(&f.file_path)
+        })
+        .collect();
 
-    files.iter().any(|f| {
+    actual_code_files.iter().any(|f| {
         f.additions.iter().any(|line| {
-            keywords.iter().any(|kw| line.to_lowercase().contains(kw))
+            let lower = line.to_lowercase();
+            // Skip metadata/strings/short lines
+            if line.len() < 20 || line.contains("[") || line.contains("\"") ||
+               line.contains("//") || line.contains("/*") {
+                return false;
+            }
+            // Real optimization usually involves actual logic changes
+            (lower.contains("optimize")) &&
+            (lower.contains("for") || lower.contains("loop") || lower.contains("hash") || 
+             lower.contains("cache") || lower.contains("algorithm"))
         })
     })
 }
@@ -187,13 +218,16 @@ fn is_style_only_change(files: &[FileDiff]) -> bool {
 /// Check if a line is just whitespace/formatting
 fn is_whitespace_change(line: &str) -> bool {
     let trimmed = line.trim();
-    trimmed.is_empty() || line == line.trim() && (
-        trimmed.contains(';') ||
-        trimmed.contains(',') ||
-        trimmed.contains('{') ||
-        trimmed.contains('}') ||
-        trimmed.contains('(') ||
-        trimmed.contains(')')
+    // Only count as whitespace change if the line is empty or only contains punctuation
+    trimmed.is_empty() || (
+        trimmed.len() <= 3 && (
+            trimmed.contains(';') ||
+            trimmed.contains(',') ||
+            trimmed.contains('{') ||
+            trimmed.contains('}') ||
+            trimmed.contains('(') ||
+            trimmed.contains(')')
+        )
     )
 }
 
@@ -215,12 +249,23 @@ fn is_docs_file(path: &str) -> bool {
 
 /// Check if a file is CI/CD configuration
 fn is_ci_file(path: &str) -> bool {
+    // GitHub Actions
     path.contains(".github/workflows/") ||
+    // GitLab CI
     path.contains(".gitlab-ci") ||
+    // Jenkins
     path.contains("Jenkinsfile") ||
+    // CircleCI
     path.contains(".circleci") ||
+    // Travis CI
     path.contains("travis") ||
-    path.contains(".drone")
+    // Drone CI
+    path.contains(".drone") ||
+    // Azure DevOps
+    path.contains("azure-pipelines") ||
+    path.ends_with("azure-pipelines.yml") ||
+    path.ends_with("azure-pipelines.yaml") ||
+    path.contains(".azure-pipelines/")
 }
 
 /// Check if a file is build configuration

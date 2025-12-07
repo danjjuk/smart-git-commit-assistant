@@ -4,7 +4,7 @@ use clap::Parser;
 mod cli;
 mod commit;
 mod lint;
-mod diff_parser;
+pub mod diff_parser;
 pub mod config;
 
 use cli::{Cli, Command};
