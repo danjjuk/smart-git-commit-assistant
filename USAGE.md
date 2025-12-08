@@ -64,6 +64,37 @@ If no `.sgca.yml` is present, the tool defaults to:
 - `max_summary_length`: 72
 - `rules.enforce_scopes`: false
 
+Path pattern lists
+------------------
+
+You can optionally add path pattern lists to `.sgca.yml` to customize how files are
+classified when the assistant decides commit types (for example, to identify tests
+or CI configuration changes). These lists use simple substring matching by default.
+
+Example:
+
+```yaml
+test_paths:
+   - "test"
+   - "spec"
+
+docs_paths:
+   - ".md"
+   - "doc/"
+
+ci_paths:
+   - ".github/workflows/"
+   - "azure-pipelines"
+
+build_paths:
+   - "Cargo.toml"
+   - "package.json"
+```
+
+When a pattern matches a file path, that file is considered of the corresponding
+type (test/docs/ci/build) for the purposes of commit-type detection. If you want
+globs or regexes instead, I can add that support.
+
 ## Usage
 
 ### Suggest a Commit Message

@@ -32,7 +32,7 @@ mod tests {
             ),
         ];
         
-        let summary = sgca::diff_parser::summarize_diff(&files);
+        let summary = sgca::diff_parser::summarize_diff(&files, None);
         assert!(summary.starts_with("fix:"), "Should detect fix commit with bug/crash keywords, got: {}", summary);
     }
 
@@ -42,7 +42,7 @@ mod tests {
             create_file_diff("README.md", vec!["# Updated Documentation"], vec![]),
         ];
         
-        let summary = sgca::diff_parser::summarize_diff(&files);
+        let summary = sgca::diff_parser::summarize_diff(&files, None);
         assert!(summary.starts_with("docs:"), "Should detect docs commit");
     }
 
@@ -56,7 +56,7 @@ mod tests {
             ),
         ];
         
-        let summary = sgca::diff_parser::summarize_diff(&files);
+        let summary = sgca::diff_parser::summarize_diff(&files, None);
         assert!(summary.starts_with("test:"), "Should detect test commit");
     }
 
@@ -70,7 +70,7 @@ mod tests {
             ),
         ];
         
-        let summary = sgca::diff_parser::summarize_diff(&files);
+        let summary = sgca::diff_parser::summarize_diff(&files, None);
         println!("GitHub Actions summary: {}", summary);
         assert!(summary.starts_with("ci:"), "Should detect GitHub Actions CI commit");
     }
@@ -85,7 +85,7 @@ mod tests {
             ),
         ];
         
-        let summary = sgca::diff_parser::summarize_diff(&files);
+        let summary = sgca::diff_parser::summarize_diff(&files, None);
         assert!(summary.starts_with("ci:"), "Should detect GitLab CI commit");
     }
 
@@ -99,7 +99,7 @@ mod tests {
             ),
         ];
         
-        let summary = sgca::diff_parser::summarize_diff(&files);
+        let summary = sgca::diff_parser::summarize_diff(&files, None);
         assert!(summary.starts_with("ci:"), "Should detect Azure DevOps CI commit");
     }
 
@@ -113,7 +113,7 @@ mod tests {
             ),
         ];
         
-        let summary = sgca::diff_parser::summarize_diff(&files);
+        let summary = sgca::diff_parser::summarize_diff(&files, None);
         assert!(summary.starts_with("ci:"), "Should detect Jenkins CI commit");
     }
 
@@ -127,7 +127,7 @@ mod tests {
             ),
         ];
         
-        let summary = sgca::diff_parser::summarize_diff(&files);
+        let summary = sgca::diff_parser::summarize_diff(&files, None);
         assert!(summary.starts_with("build:"), "Should detect build commit");
     }
 
@@ -141,7 +141,7 @@ mod tests {
             ),
         ];
         
-        let summary = sgca::diff_parser::summarize_diff(&files);
+        let summary = sgca::diff_parser::summarize_diff(&files, None);
         assert!(summary.starts_with("perf:"), "Should detect performance commit, got: {}", summary);
     }
 
@@ -159,7 +159,7 @@ mod tests {
             ),
         ];
         
-        let summary = sgca::diff_parser::summarize_diff(&files);
+        let summary = sgca::diff_parser::summarize_diff(&files, None);
         assert!(summary.starts_with("refactor:"), "Should detect refactor commit (deletions > additions)");
     }
 
@@ -173,7 +173,7 @@ mod tests {
             ),
         ];
         
-        let summary = sgca::diff_parser::summarize_diff(&files);
+        let summary = sgca::diff_parser::summarize_diff(&files, None);
         assert!(summary.starts_with("feat:"), "Should detect feat commit (additions > deletions)");
     }
 
@@ -187,14 +187,14 @@ mod tests {
             ),
         ];
         
-        let summary = sgca::diff_parser::summarize_diff(&files);
+        let summary = sgca::diff_parser::summarize_diff(&files, None);
         assert!(summary.starts_with("chore:"), "Should detect chore commit (equal additions/deletions)");
     }
 
     #[test]
     fn test_empty_diff() {
         let files = vec![];
-        let summary = sgca::diff_parser::summarize_diff(&files);
+        let summary = sgca::diff_parser::summarize_diff(&files, None);
         assert_eq!(summary, "chore: update", "Should return default chore message for empty diff");
     }
 }

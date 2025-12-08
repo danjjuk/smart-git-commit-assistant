@@ -64,6 +64,47 @@ rules:
   allowed_scopes: null
 ```
 
+Note: The assistant also supports configurable path pattern lists used to classify files
+when determining commit types (tests, docs, CI, or build changes). Patterns use simple
+substring matching by default. Example keys you can add to `.sgca.yml`:
+
+```yaml
+# Path pattern lists (substring matching)
+test_paths:
+   - "test"
+   - "spec"
+   - "_test.rs"
+   - ".test.rs"
+
+docs_paths:
+   - ".md"
+   - ".txt"
+   - "doc/"
+   - "README"
+
+ci_paths:
+   - ".github/workflows/"
+   - ".gitlab-ci"
+   - "Jenkinsfile"
+   - ".circleci"
+   - "travis"
+   - ".drone"
+   - "azure-pipelines"
+   - ".azure-pipelines/"
+
+build_paths:
+   - "Cargo.toml"
+   - "package.json"
+   - "Makefile"
+   - "build.gradle"
+   - "pom.xml"
+   - "setup.py"
+   - ".lock"
+```
+
+These lists are optional — the tool will fall back to built-in heuristics when keys
+are omitted. If you need glob or regex matching instead of substring checks, let me
+know and I can add support for that.
 ## Usage
 See [USAGE.md](USAGE.md) for detailed usage instructions.
 

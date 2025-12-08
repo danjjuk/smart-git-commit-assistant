@@ -11,7 +11,7 @@ pub fn run() -> Result<()> {
         return Ok(());
     }
 
-    let commit_message = summarize_diff(&files);
+    let commit_message = summarize_diff(&files, Some(&config));
     let final_message = apply_length_limit(&commit_message, config.max_summary_length);
 
     println!("\nSuggested commit message:\n{}", final_message);

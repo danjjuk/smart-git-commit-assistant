@@ -14,6 +14,11 @@ pub struct Config {
     pub default_scope: Option<String>,
     pub max_summary_length: Option<usize>,
     pub rules: Option<RulesConfig>,
+    // Path pattern lists to classify files (substring matching)
+    pub test_paths: Option<Vec<String>>,
+    pub docs_paths: Option<Vec<String>>,
+    pub ci_paths: Option<Vec<String>>,
+    pub build_paths: Option<Vec<String>>,
 }
 
 impl Default for Config {
@@ -26,6 +31,10 @@ impl Default for Config {
                 enforce_scopes: Some(false),
                 allowed_scopes: None,
             }),
+            test_paths: Some(vec!["test".into(), "spec".into(), "_test.rs".into(), ".test.rs".into()]),
+            docs_paths: Some(vec![".md".into(), ".txt".into(), "doc/".into(), "README".into()]),
+            ci_paths: Some(vec![".github/workflows/".into(), ".gitlab-ci".into(), "Jenkinsfile".into(), ".circleci".into(), "travis".into(), ".drone".into(), "azure-pipelines".into(), ".azure-pipelines/".into()]),
+            build_paths: Some(vec!["Cargo.toml".into(), "package.json".into(), "Makefile".into(), "build.gradle".into(), "pom.xml".into(), "setup.py".into(), ".lock".into()]),
         }
     }
 }

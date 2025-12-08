@@ -1,4 +1,5 @@
 use anyhow::{Result, Context, anyhow};
+use crate::config::Config;
 use std::process::Command;
 
 /// Conventional commit types based on Angular/Commitizen convention
@@ -83,50 +84,50 @@ fn extract_file_diff(line: &str) -> FileDiff {
     }
 }
 
-pub fn summarize_diff(files: &[FileDiff]) -> String {
+pub fn summarize_diff(files: &[FileDiff], cfg: Option<&Config>) -> String {
     if files.is_empty() {
         return "chore: update".into();
     }
 
-    let commit_type = detect_commit_type(files);
+    let commit_type = detect_commit_type(files, cfg);
     let file_summary = build_file_summary(files);
 
-    format!("{}: update files\n\n{}", commit_type.as_str(), file_summary.trim())
+    format!("{}: ath\n\n{}", commit_type.as_str(), file_summary.trim())
 }
 
 /// Determine commit type based on conventional commits
 /// Analyzes file patterns and change content to suggest appropriate type
-fn detect_commit_type(files: &[FileDiff]) -> CommitType {
+fn detect_commit_type(files: &[FileDiff], cfg: Option<&Config>) -> CommitType {
     let adds = total_additions(files);
     let dels = total_deletions(files);
 
     // Detect fix commits - look for error handling, bug fixes
-    if has_error_keywords(files) {
+    if has_error_keywords(files, cfg) {
         return CommitType::Fix;
     }
 
     // Detect perf commits - optimization related
-    if has_perf_keywords(files) {
+    if has_perf_keywords(files, cfg) {
         return CommitType::Perf;
     }
 
     // Detect CI/CD commits BEFORE test (since .github/workflows/ contains "test")
-    if files.iter().any(|f| is_ci_file(&f.file_path)) {
+    if files.iter().any(|f| is_ci_file(&f.file_path, cfg)) {
         return CommitType::Ci;
     }
 
     // Detect docs commits
-    if all_files_match_pattern(files, |f| is_docs_file(&f.file_path)) {
+    if all_files_match_pattern(files, |f| is_docs_file(&f.file_path, cfg)) {
         return CommitType::Docs;
     }
 
     // Detect test commits
-    if all_files_match_pattern(files, |f| is_test_file(&f.file_path)) {
+    if all_files_match_pattern(files, |f| is_test_file(&f.file_path, cfg)) {
         return CommitType::Test;
     }
 
     // Detect build commits - must contain build system changes
-    if files.iter().any(|f| is_build_file(&f.file_path)) {
+    if files.iter().any(|f| is_build_file(&f.file_path, cfg)) {
         return CommitType::Build;
     }
 
@@ -150,15 +151,15 @@ fn detect_commit_type(files: &[FileDiff]) -> CommitType {
 
 /// Check if files contain error/bug fix related keywords
 /// Only detects actual bug fixes, not code about bug detection
-fn has_error_keywords(files: &[FileDiff]) -> bool {
+fn has_error_keywords(files: &[FileDiff], cfg: Option<&Config>) -> bool {
     // Only check actual source code files, not test/build/ci
     let actual_code_files: Vec<_> = files
         .iter()
         .filter(|f| {
-            !is_test_file(&f.file_path) && 
-            !is_build_file(&f.file_path) &&
-            !is_ci_file(&f.file_path) && 
-            !is_docs_file(&f.file_path)
+            !is_test_file(&f.file_path, cfg) && 
+            !is_build_file(&f.file_path, cfg) &&
+            !is_ci_file(&f.file_path, cfg) && 
+            !is_docs_file(&f.file_path, cfg)
         })
         .collect();
 
@@ -167,8 +168,8 @@ fn has_error_keywords(files: &[FileDiff]) -> bool {
         f.additions.iter().any(|line| {
             let lower = line.to_lowercase();
             // Skip anything that looks like metadata or string literals
-            if line.len() < 20 || line.contains("[") || line.contains("\"") || 
-               line.contains("//") || line.contains("/*") || !line.contains(char::is_alphanumeric) {
+                if line.len() < 20 || line.contains("[") || line.contains("\"") || 
+                    line.contains("//") || line.contains("/*") || !line.chars().any(|c| c.is_alphanumeric()) {
                 return false;
             }
             // Real bug fixes usually involve actual statements
@@ -179,15 +180,15 @@ fn has_error_keywords(files: &[FileDiff]) -> bool {
 }
 
 /// Check if files contain performance related keywords
-fn has_perf_keywords(files: &[FileDiff]) -> bool {
+fn has_perf_keywords(files: &[FileDiff], cfg: Option<&Config>) -> bool {
     // Only check actual source code files, not test/build/ci
     let actual_code_files: Vec<_> = files
         .iter()
         .filter(|f| {
-            !is_test_file(&f.file_path) && 
-            !is_build_file(&f.file_path) &&
-            !is_ci_file(&f.file_path) && 
-            !is_docs_file(&f.file_path)
+            !is_test_file(&f.file_path, cfg) && 
+            !is_build_file(&f.file_path, cfg) &&
+            !is_ci_file(&f.file_path, cfg) && 
+            !is_docs_file(&f.file_path, cfg)
         })
         .collect();
 
@@ -195,8 +196,8 @@ fn has_perf_keywords(files: &[FileDiff]) -> bool {
         f.additions.iter().any(|line| {
             let lower = line.to_lowercase();
             // Skip metadata/strings/short lines
-            if line.len() < 20 || line.contains("[") || line.contains("\"") ||
-               line.contains("//") || line.contains("/*") {
+                if line.len() < 20 || line.contains("[") || line.contains("\"") ||
+                    line.contains("//") || line.contains("/*") {
                 return false;
             }
             // Real optimization usually involves actual logic changes
@@ -231,24 +232,54 @@ fn is_whitespace_change(line: &str) -> bool {
     )
 }
 
-/// Check if a file is a test file
-fn is_test_file(path: &str) -> bool {
+/// Check if a file is a test file, consult config patterns first
+fn is_test_file(path: &str, cfg: Option<&Config>) -> bool {
+    if let Some(cfg) = cfg {
+        if let Some(patterns) = &cfg.test_paths {
+            for p in patterns {
+                if path.contains(p) {
+                    return true;
+                }
+            }
+        }
+    }
+
     path.contains("test") || 
     path.contains("spec") || 
     path.ends_with("_test.rs") ||
     path.ends_with(".test.rs")
 }
 
-/// Check if a file is documentation
-fn is_docs_file(path: &str) -> bool {
+/// Check if a file is documentation, consult config patterns first
+fn is_docs_file(path: &str, cfg: Option<&Config>) -> bool {
+    if let Some(cfg) = cfg {
+        if let Some(patterns) = &cfg.docs_paths {
+            for p in patterns {
+                if path.contains(p) {
+                    return true;
+                }
+            }
+        }
+    }
+
     path.ends_with(".md") ||
     path.ends_with(".txt") ||
     path.contains("doc/") ||
     path.contains("README")
 }
 
-/// Check if a file is CI/CD configuration
-fn is_ci_file(path: &str) -> bool {
+/// Check if a file is CI/CD configuration, consult config patterns first
+fn is_ci_file(path: &str, cfg: Option<&Config>) -> bool {
+    if let Some(cfg) = cfg {
+        if let Some(patterns) = &cfg.ci_paths {
+            for p in patterns {
+                if path.contains(p) {
+                    return true;
+                }
+            }
+        }
+    }
+
     // GitHub Actions
     path.contains(".github/workflows/") ||
     // GitLab CI
@@ -268,8 +299,18 @@ fn is_ci_file(path: &str) -> bool {
     path.contains(".azure-pipelines/")
 }
 
-/// Check if a file is build configuration
-fn is_build_file(path: &str) -> bool {
+/// Check if a file is build configuration, consult config patterns first
+fn is_build_file(path: &str, cfg: Option<&Config>) -> bool {
+    if let Some(cfg) = cfg {
+        if let Some(patterns) = &cfg.build_paths {
+            for p in patterns {
+                if path.contains(p) {
+                    return true;
+                }
+            }
+        }
+    }
+
     path.contains("Cargo.toml") ||
     path.contains("package.json") ||
     path.contains("Makefile") ||

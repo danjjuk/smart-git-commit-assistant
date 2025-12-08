@@ -1,3 +1,4 @@
+# Default commit suggestions and rules
 default_type: "feat"
 default_scope: "core"
 max_summary_length: 72
@@ -9,3 +10,37 @@ rules:
     - ui
     - api
     - docs
+
+# Path pattern lists (substring matching) used by the diff parser
+# These are optional; when omitted the built-in heuristics are used.
+# You can customize these to tune classification of changes as tests/docs/ci/build.
+test_paths:
+  - "test"
+  - "spec"
+  - "_test.rs"
+  - ".test.rs"
+
+docs_paths:
+  - ".md"
+  - ".txt"
+  - "doc/"
+  - "README"
+
+ci_paths:
+  - ".github/workflows/"
+  - ".gitlab-ci"
+  - "Jenkinsfile"
+  - ".circleci"
+  - "travis"
+  - ".drone"
+  - "azure-pipelines"
+  - ".azure-pipelines/"
+
+build_paths:
+  - "Cargo.toml"
+  - "package.json"
+  - "Makefile"
+  - "build.gradle"
+  - "pom.xml"
+  - "setup.py"
+  - ".lock"
