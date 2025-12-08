@@ -201,7 +201,7 @@ fn has_perf_keywords(files: &[FileDiff], cfg: Option<&Config>) -> bool {
                 return false;
             }
             // Real optimization usually involves actual logic changes
-            (lower.contains("optimize")) &&
+            (lower.contains("optimize") || lower.contains("optimise")) &&
             (lower.contains("for") || lower.contains("loop") || lower.contains("hash") || 
              lower.contains("cache") || lower.contains("algorithm"))
         })
