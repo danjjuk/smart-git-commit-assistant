@@ -107,7 +107,7 @@ pub fn generate_grouped_suggestions(
         std::collections::HashMap::new();
 
     for file in files {
-        let commit_type = detect_commit_type(&[file.clone()], &classifier);
+        let commit_type = detect_commit_type(std::slice::from_ref(file), &classifier);
         let type_key = commit_type.as_str().to_string();
 
         groups
@@ -155,7 +155,7 @@ fn summarize_files(files: &[&FileDiff]) -> String {
     let shown = files.iter().take(3).map(|f| {
         f.file_path
             .split('/')
-            .last()
+            .next_back()
             .unwrap_or(&f.file_path)
             .to_string()
     });
@@ -184,18 +184,18 @@ pub fn summarize_diff_with_classifier(
     format!("{}: ath\n\n{}", commit_type.as_str(), file_summary.trim())
 }
 
-/// Determine commit type based on conventional commits
-/// Analyzes file patterns and change content to suggest appropriate type
+/// Determine commit type based on conventional commits.
+/// Analyses file patterns and change content to suggest appropriate type.
 fn detect_commit_type(files: &[FileDiff], classifier: &dyn FileClassifier) -> CommitType {
     let adds = total_additions(files);
     let dels = total_deletions(files);
 
-    // Detect fix commits - look for error handling, bug fixes
+    // Detect fix commits — look for error handling, bug fixes
     if has_error_keywords(files, classifier) {
         return CommitType::Fix;
     }
 
-    // Detect perf commits - optimization related
+    // Detect perf commits — optimisation related
     if has_perf_keywords(files, classifier) {
         return CommitType::Perf;
     }
@@ -215,17 +215,17 @@ fn detect_commit_type(files: &[FileDiff], classifier: &dyn FileClassifier) -> Co
         return CommitType::Test;
     }
 
-    // Detect build commits - must contain build system changes
+    // Detect build commits — must contain build system changes
     if files.iter().any(|f| classifier.is_build_file(&f.file_path)) {
         return CommitType::Build;
     }
 
-    // Detect style commits - only whitespace/formatting changes
+    // Detect style commits — only whitespace/formatting changes
     if is_style_only_change(files) {
         return CommitType::Style;
     }
 
-    // Detect refactor commits - more deletions than additions
+    // Detect refactor commits — more deletions than additions
     if dels > adds && dels > 0 && adds > 0 {
         return CommitType::Refactor;
     }
@@ -238,8 +238,8 @@ fn detect_commit_type(files: &[FileDiff], classifier: &dyn FileClassifier) -> Co
     }
 }
 
-/// Check if files contain error/bug fix related keywords
-/// Only detects actual bug fixes, not code about bug detection
+/// Check if files contain error/bug fix related keywords.
+/// Only detects actual bug fixes, not code about bug detection.
 fn has_error_keywords(files: &[FileDiff], classifier: &dyn FileClassifier) -> bool {
     // Only check actual source code files, not test/build/ci
     let actual_code_files: Vec<_> = files
@@ -268,7 +268,7 @@ fn has_error_keywords(files: &[FileDiff], classifier: &dyn FileClassifier) -> bo
     })
 }
 
-/// Check if files contain performance related keywords
+/// Check if files contain performance-related keywords.
 fn has_perf_keywords(files: &[FileDiff], classifier: &dyn FileClassifier) -> bool {
     // Only check actual source code files, not test/build/ci
     let actual_code_files: Vec<_> = files

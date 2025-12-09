@@ -13,7 +13,7 @@ rules:
 
 # Path pattern lists (substring matching) used by the diff parser
 # These are optional; when omitted the built-in heuristics are used.
-# You can customize these to tune classification of changes as tests/docs/ci/build.
+# You can customise these to tune classification of changes as tests/docs/CI/build.
 test_paths:
   - "test"
   - "spec"

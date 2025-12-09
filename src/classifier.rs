@@ -1,6 +1,6 @@
 use crate::config::Config;
 
-/// Trait for classifying files by their purpose (test, docs, ci, build)
+/// Trait for classifying files by their purpose (test, docs, CI, build).
 /// Allows extensibility without modifying core detection logic.
 pub trait FileClassifier {
     fn is_test_file(&self, path: &str) -> bool;
@@ -9,7 +9,7 @@ pub trait FileClassifier {
     fn is_build_file(&self, path: &str) -> bool;
 }
 
-/// Configuration-driven file classifier that consults .sgca.yml patterns
+/// Configuration-driven file classifier that consults .sgca.yml patterns.
 pub struct ConfigurableFileClassifier<'a> {
     config: Option<&'a Config>,
 }

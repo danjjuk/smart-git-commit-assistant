@@ -203,8 +203,10 @@ mod tests {
     #[test]
     fn test_custom_classifier_with_config() {
         // Create a config with custom test path patterns
-        let mut config = Config::default();
-        config.test_paths = Some(vec!["integration-tests".to_string()]);
+        let config = Config {
+            test_paths: Some(vec!["integration-tests".to_string()]),
+            ..Default::default()
+        };
         
         // Test that custom pattern is recognized
         let files = vec![
@@ -224,8 +226,10 @@ mod tests {
     #[test]
     fn test_custom_classifier_ci_pattern() {
         // Create a config with custom CI path patterns
-        let mut config = Config::default();
-        config.ci_paths = Some(vec!["custom-ci".to_string()]);
+        let config = Config {
+            ci_paths: Some(vec!["custom-ci".to_string()]),
+            ..Default::default()
+        };
         
         let files = vec![
             create_file_diff(

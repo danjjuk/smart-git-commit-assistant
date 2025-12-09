@@ -28,7 +28,7 @@ pub fn run() -> Result<()> {
             println!("Files: {}", file_paths.join(", "));
             println!("{}\n", final_message);
         }
-        println!("Choose one of the above messages or customize as needed.");
+        println!("Choose one of the above messages or customise as needed.");
     }
 
     Ok(())
