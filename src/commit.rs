@@ -1,5 +1,5 @@
 use crate::config::load_config;
-use crate::diff_parser::{get_staged_diff, summarize_diff};
+use crate::diff_parser::{get_staged_diff, generate_grouped_suggestions};
 use anyhow::Result;
 
 pub fn run() -> Result<()> {
@@ -11,10 +11,26 @@ pub fn run() -> Result<()> {
         return Ok(());
     }
 
-    let commit_message = summarize_diff(&files, Some(&config));
-    let final_message = apply_length_limit(&commit_message, config.max_summary_length);
+    let suggestions = generate_grouped_suggestions(&files, Some(&config));
 
-    println!("\nSuggested commit message:\n{}", final_message);
+    println!("\n=== Suggested commit messages ===\n");
+
+    if suggestions.len() == 1 {
+        // Single suggestion
+        let (_commit_type, _file_paths, message) = &suggestions[0];
+        let final_message = apply_length_limit(message, config.max_summary_length);
+        println!("{}", final_message);
+    } else {
+        // Multiple suggestions grouped by type
+        for (idx, (_commit_type, file_paths, message)) in suggestions.iter().enumerate() {
+            let final_message = apply_length_limit(message, config.max_summary_length);
+            println!("--- Option {} ---", idx + 1);
+            println!("Files: {}", file_paths.join(", "));
+            println!("{}\n", final_message);
+        }
+        println!("Choose one of the above messages or customize as needed.");
+    }
+
     Ok(())
 }
 

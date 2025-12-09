@@ -2,7 +2,9 @@
 
 #[cfg(test)]
 mod tests {
-    use sgca::diff_parser::FileDiff;
+    use sgca::diff_parser::{FileDiff, summarize_diff_with_classifier, generate_grouped_suggestions};
+    use sgca::classifier::ConfigurableFileClassifier;
+    use sgca::config::Config;
 
     /// Helper to create a FileDiff for testing
     fn create_file_diff(
@@ -196,5 +198,84 @@ mod tests {
         let files = vec![];
         let summary = sgca::diff_parser::summarize_diff(&files, None);
         assert_eq!(summary, "chore: update", "Should return default chore message for empty diff");
+    }
+
+    #[test]
+    fn test_custom_classifier_with_config() {
+        // Create a config with custom test path patterns
+        let mut config = Config::default();
+        config.test_paths = Some(vec!["integration-tests".to_string()]);
+        
+        // Test that custom pattern is recognized
+        let files = vec![
+            create_file_diff(
+                "integration-tests/api_test.rs",
+                vec!["#[test]", "fn test_api() {}"],
+                vec![],
+            ),
+        ];
+        
+        let classifier = ConfigurableFileClassifier::new(Some(&config));
+        let summary = summarize_diff_with_classifier(&files, &classifier);
+        
+        assert!(summary.starts_with("test:"), "Should detect custom pattern 'integration-tests' as test commit, got: {}", summary);
+    }
+
+    #[test]
+    fn test_custom_classifier_ci_pattern() {
+        // Create a config with custom CI path patterns
+        let mut config = Config::default();
+        config.ci_paths = Some(vec!["custom-ci".to_string()]);
+        
+        let files = vec![
+            create_file_diff(
+                "custom-ci/deploy.yml",
+                vec!["deploy:", "  image: ubuntu"],
+                vec![],
+            ),
+        ];
+        
+        let classifier = ConfigurableFileClassifier::new(Some(&config));
+        let summary = summarize_diff_with_classifier(&files, &classifier);
+        
+        assert!(summary.starts_with("ci:"), "Should detect custom CI pattern 'custom-ci', got: {}", summary);
+    }
+
+    #[test]
+    fn test_grouped_suggestions_multiple_files() {
+        // Test with files that should be grouped into different commit types
+        let files = vec![
+            create_file_diff(
+                "README.md",
+                vec!["# Updated docs"],
+                vec![],
+            ),
+            create_file_diff(
+                "src/feature.rs",
+                vec!["pub fn new_feature() {", "    println!(\"Feature!\");", "}"],
+                vec![],
+            ),
+            create_file_diff(
+                "tests/integration_test.rs",
+                vec!["#[test]", "fn test_new_feature() {}"],
+                vec![],
+            ),
+        ];
+
+        let suggestions = generate_grouped_suggestions(&files, None);
+
+        // Should have multiple suggestions (one for each type)
+        assert!(suggestions.len() > 1, "Should have multiple grouped suggestions");
+
+        // Verify we have different types
+        let types: Vec<_> = suggestions.iter().map(|(t, _, _)| t).collect();
+        assert!(types.iter().any(|t| t.as_str() == "docs"), "Should have docs suggestion");
+        assert!(types.iter().any(|t| t.as_str() == "feat"), "Should have feat suggestion");
+        assert!(types.iter().any(|t| t.as_str() == "test"), "Should have test suggestion");
+
+        // Verify each suggestion has the correct files
+        for (_, file_paths, _) in suggestions {
+            assert!(!file_paths.is_empty(), "Each suggestion should have at least one file");
+        }
     }
 }

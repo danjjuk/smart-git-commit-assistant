@@ -6,6 +6,7 @@ mod commit;
 mod lint;
 pub mod diff_parser;
 pub mod config;
+pub mod classifier;
 
 use cli::{Cli, Command};
 

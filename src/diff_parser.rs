@@ -1,5 +1,6 @@
 use anyhow::{Result, Context, anyhow};
 use crate::config::Config;
+use crate::classifier::{FileClassifier, ConfigurableFileClassifier};
 use std::process::Command;
 
 /// Conventional commit types based on Angular/Commitizen convention
@@ -35,7 +36,7 @@ impl CommitType {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct FileDiff {
     pub file_path: String,
     pub additions: Vec<String>,
@@ -85,11 +86,99 @@ fn extract_file_diff(line: &str) -> FileDiff {
 }
 
 pub fn summarize_diff(files: &[FileDiff], cfg: Option<&Config>) -> String {
+    let classifier = ConfigurableFileClassifier::new(cfg);
+    summarize_diff_with_classifier(files, &classifier)
+}
+
+/// Generate multiple commit suggestions grouped by type
+/// Returns a Vec of (CommitType, file list, suggestion message)
+pub fn generate_grouped_suggestions(
+    files: &[FileDiff],
+    cfg: Option<&Config>,
+) -> Vec<(CommitType, Vec<String>, String)> {
+    if files.is_empty() {
+        return vec![(CommitType::Chore, vec![], "chore: update".to_string())];
+    }
+
+    let classifier = ConfigurableFileClassifier::new(cfg);
+
+    // Group files by their detected type
+    let mut groups: std::collections::HashMap<String, (CommitType, Vec<&FileDiff>)> =
+        std::collections::HashMap::new();
+
+    for file in files {
+        let commit_type = detect_commit_type(&[file.clone()], &classifier);
+        let type_key = commit_type.as_str().to_string();
+
+        groups
+            .entry(type_key)
+            .or_insert_with(|| (commit_type, Vec::new()))
+            .1
+            .push(file);
+    }
+
+    // Convert groups to suggestions
+    let mut suggestions: Vec<_> = groups
+        .into_iter()
+        .map(|(_, (commit_type, file_group))| {
+            // Convert Vec<&FileDiff> to Vec<FileDiff> for build_file_summary
+            let file_diffs: Vec<FileDiff> = file_group.iter().map(|f| (*f).clone()).collect();
+            let file_summary = build_file_summary(&file_diffs);
+            let message = format!(
+                "{}: {}\n\n{}",
+                commit_type.as_str(),
+                summarize_files(&file_group),
+                file_summary.trim()
+            );
+            let file_paths = file_group.iter().map(|f| f.file_path.clone()).collect();
+            (commit_type, file_paths, message)
+        })
+        .collect();
+
+    // Sort by commit type for consistent ordering
+    suggestions.sort_by_key(|s| format!("{:?}", s.0));
+
+    suggestions
+}
+
+/// Create a brief summary of files in a group (comma-separated)
+fn summarize_files(files: &[&FileDiff]) -> String {
+    if files.is_empty() {
+        return "update".to_string();
+    }
+
+    if files.len() == 1 {
+        return files[0].file_path.clone();
+    }
+
+    // Take up to 3 file names and add "..." if there are more
+    let shown = files.iter().take(3).map(|f| {
+        f.file_path
+            .split('/')
+            .last()
+            .unwrap_or(&f.file_path)
+            .to_string()
+    });
+
+    let shown_str = shown.collect::<Vec<_>>().join(", ");
+
+    if files.len() > 3 {
+        format!("{} and {} more", shown_str, files.len() - 3)
+    } else {
+        shown_str
+    }
+}
+
+/// Public API that accepts a classifier for better testability and extensibility
+pub fn summarize_diff_with_classifier(
+    files: &[FileDiff],
+    classifier: &dyn FileClassifier,
+) -> String {
     if files.is_empty() {
         return "chore: update".into();
     }
 
-    let commit_type = detect_commit_type(files, cfg);
+    let commit_type = detect_commit_type(files, classifier);
     let file_summary = build_file_summary(files);
 
     format!("{}: ath\n\n{}", commit_type.as_str(), file_summary.trim())
@@ -97,37 +186,37 @@ pub fn summarize_diff(files: &[FileDiff], cfg: Option<&Config>) -> String {
 
 /// Determine commit type based on conventional commits
 /// Analyzes file patterns and change content to suggest appropriate type
-fn detect_commit_type(files: &[FileDiff], cfg: Option<&Config>) -> CommitType {
+fn detect_commit_type(files: &[FileDiff], classifier: &dyn FileClassifier) -> CommitType {
     let adds = total_additions(files);
     let dels = total_deletions(files);
 
     // Detect fix commits - look for error handling, bug fixes
-    if has_error_keywords(files, cfg) {
+    if has_error_keywords(files, classifier) {
         return CommitType::Fix;
     }
 
     // Detect perf commits - optimization related
-    if has_perf_keywords(files, cfg) {
+    if has_perf_keywords(files, classifier) {
         return CommitType::Perf;
     }
 
     // Detect CI/CD commits BEFORE test (since .github/workflows/ contains "test")
-    if files.iter().any(|f| is_ci_file(&f.file_path, cfg)) {
+    if files.iter().any(|f| classifier.is_ci_file(&f.file_path)) {
         return CommitType::Ci;
     }
 
     // Detect docs commits
-    if all_files_match_pattern(files, |f| is_docs_file(&f.file_path, cfg)) {
+    if all_files_match_pattern(files, |f| classifier.is_docs_file(&f.file_path)) {
         return CommitType::Docs;
     }
 
     // Detect test commits
-    if all_files_match_pattern(files, |f| is_test_file(&f.file_path, cfg)) {
+    if all_files_match_pattern(files, |f| classifier.is_test_file(&f.file_path)) {
         return CommitType::Test;
     }
 
     // Detect build commits - must contain build system changes
-    if files.iter().any(|f| is_build_file(&f.file_path, cfg)) {
+    if files.iter().any(|f| classifier.is_build_file(&f.file_path)) {
         return CommitType::Build;
     }
 
@@ -151,15 +240,15 @@ fn detect_commit_type(files: &[FileDiff], cfg: Option<&Config>) -> CommitType {
 
 /// Check if files contain error/bug fix related keywords
 /// Only detects actual bug fixes, not code about bug detection
-fn has_error_keywords(files: &[FileDiff], cfg: Option<&Config>) -> bool {
+fn has_error_keywords(files: &[FileDiff], classifier: &dyn FileClassifier) -> bool {
     // Only check actual source code files, not test/build/ci
     let actual_code_files: Vec<_> = files
         .iter()
         .filter(|f| {
-            !is_test_file(&f.file_path, cfg) && 
-            !is_build_file(&f.file_path, cfg) &&
-            !is_ci_file(&f.file_path, cfg) && 
-            !is_docs_file(&f.file_path, cfg)
+            !classifier.is_test_file(&f.file_path) && 
+            !classifier.is_build_file(&f.file_path) &&
+            !classifier.is_ci_file(&f.file_path) && 
+            !classifier.is_docs_file(&f.file_path)
         })
         .collect();
 
@@ -180,15 +269,15 @@ fn has_error_keywords(files: &[FileDiff], cfg: Option<&Config>) -> bool {
 }
 
 /// Check if files contain performance related keywords
-fn has_perf_keywords(files: &[FileDiff], cfg: Option<&Config>) -> bool {
+fn has_perf_keywords(files: &[FileDiff], classifier: &dyn FileClassifier) -> bool {
     // Only check actual source code files, not test/build/ci
     let actual_code_files: Vec<_> = files
         .iter()
         .filter(|f| {
-            !is_test_file(&f.file_path, cfg) && 
-            !is_build_file(&f.file_path, cfg) &&
-            !is_ci_file(&f.file_path, cfg) && 
-            !is_docs_file(&f.file_path, cfg)
+            !classifier.is_test_file(&f.file_path) && 
+            !classifier.is_build_file(&f.file_path) &&
+            !classifier.is_ci_file(&f.file_path) && 
+            !classifier.is_docs_file(&f.file_path)
         })
         .collect();
 
@@ -232,93 +321,12 @@ fn is_whitespace_change(line: &str) -> bool {
     )
 }
 
-/// Check if a file is a test file, consult config patterns first
-fn is_test_file(path: &str, cfg: Option<&Config>) -> bool {
-    if let Some(cfg) = cfg {
-        if let Some(patterns) = &cfg.test_paths {
-            for p in patterns {
-                if path.contains(p) {
-                    return true;
-                }
-            }
-        }
-    }
-
-    path.contains("test") || 
-    path.contains("spec") || 
-    path.ends_with("_test.rs") ||
-    path.ends_with(".test.rs")
-}
-
-/// Check if a file is documentation, consult config patterns first
-fn is_docs_file(path: &str, cfg: Option<&Config>) -> bool {
-    if let Some(cfg) = cfg {
-        if let Some(patterns) = &cfg.docs_paths {
-            for p in patterns {
-                if path.contains(p) {
-                    return true;
-                }
-            }
-        }
-    }
-
-    path.ends_with(".md") ||
-    path.ends_with(".txt") ||
-    path.contains("doc/") ||
-    path.contains("README")
-}
-
-/// Check if a file is CI/CD configuration, consult config patterns first
-fn is_ci_file(path: &str, cfg: Option<&Config>) -> bool {
-    if let Some(cfg) = cfg {
-        if let Some(patterns) = &cfg.ci_paths {
-            for p in patterns {
-                if path.contains(p) {
-                    return true;
-                }
-            }
-        }
-    }
-
-    // GitHub Actions
-    path.contains(".github/workflows/") ||
-    // GitLab CI
-    path.contains(".gitlab-ci") ||
-    // Jenkins
-    path.contains("Jenkinsfile") ||
-    // CircleCI
-    path.contains(".circleci") ||
-    // Travis CI
-    path.contains("travis") ||
-    // Drone CI
-    path.contains(".drone") ||
-    // Azure DevOps
-    path.contains("azure-pipelines") ||
-    path.ends_with("azure-pipelines.yml") ||
-    path.ends_with("azure-pipelines.yaml") ||
-    path.contains(".azure-pipelines/")
-}
-
-/// Check if a file is build configuration, consult config patterns first
-fn is_build_file(path: &str, cfg: Option<&Config>) -> bool {
-    if let Some(cfg) = cfg {
-        if let Some(patterns) = &cfg.build_paths {
-            for p in patterns {
-                if path.contains(p) {
-                    return true;
-                }
-            }
-        }
-    }
-
-    path.contains("Cargo.toml") ||
-    path.contains("package.json") ||
-    path.contains("Makefile") ||
-    path.contains("build.gradle") ||
-    path.contains("pom.xml") ||
-    path.contains("setup.py") ||
-    path.ends_with(".lock")
-}
+// File classification functions are now encapsulated in the FileClassifier trait
+// and implemented by ConfigurableFileClassifier in the classifier module.
+// This improves Single Responsibility and Open/Closed principles by:
+// - Separating classification logic from detection logic
+// - Allowing new classification strategies without modifying diff_parser
+// - Making the detection logic testable with mock classifiers
 
 /// Check if all files match a given pattern
 fn all_files_match_pattern<F>(files: &[FileDiff], predicate: F) -> bool
