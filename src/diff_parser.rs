@@ -69,6 +69,30 @@ pub fn parse_git_diff(diff: &str) -> Result<Vec<FileDiff>> {
     Ok(files)
 }
 
+/// A lightweight wrapper around parsed file diffs representing a staged change set
+/// Provides convenience helpers used by generators and tests.
+#[derive(Debug, Clone)]
+pub struct ParsedDiff {
+    pub files: Vec<FileDiff>,
+}
+
+impl ParsedDiff {
+    pub fn new(files: Vec<FileDiff>) -> Self {
+        Self { files }
+    }
+
+    /// Summarise changes across files into a compact textual description
+    pub fn summarize_changes(&self) -> String {
+        summarize_diff(&self.files, None)
+    }
+}
+
+/// Parse a raw git diff string into a ParsedDiff
+pub fn parse_parsed_diff(diff: &str) -> Result<ParsedDiff> {
+    let files = parse_git_diff(diff)?;
+    Ok(ParsedDiff::new(files))
+}
+
 /// Extract file path from diff --git header line
 fn extract_file_diff(line: &str) -> FileDiff {
     let file_path = line

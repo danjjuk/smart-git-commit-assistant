@@ -1,0 +1,60 @@
+# SGCA example configuration with generation templates
+
+# Default commit template supports placeholders: {{type}}, {{scope}}, {{breaking}}, {{summary}}, {{body}}, {{footer}}
+commit_template: |
+  {{type}}{{#scope}}({{scope}}){{/scope}}{{#breaking}}!{{/breaking}}: {{summary}}
+
+  {{body}}
+
+  {{footer}}
+
+# PR template: title + sections
+pr_template: |
+  {{title}}
+
+  ## Summary
+  {{summary}}
+
+  ## Changes
+  {{changes}}
+
+  ## Testing
+  {{testing}}
+
+  ## Related Issues
+  {{issues}}
+
+# Changelog template (simple Handlebars-like placeholders)
+changelog_template: |
+  ## {{unreleased_title}}
+
+  {{#groups}}
+  ### {{name}}
+
+  {{#items}}
+  - {{summary}} ({{commit}})
+  {{/items}}
+  {{/groups}}
+
+# Changelog grouping order
+changelog_grouping:
+  - feat
+  - fix
+  - perf
+  - docs
+  - chore
+
+# Changelog filename to write to when using generation helpers
+changelog_filename: CHANGELOG.md
+changelog_unreleased_title: Unreleased
+
+# Generation model and tuning
+generation_model: default-model
+generation_temperature: 0.2
+generation_max_tokens: 1024
+
+# Default range for changelog generation: "last-tag" means from previous tag to HEAD
+default_changelog_since: last-tag
+
+# Issue extraction regex (captures number in named group 'num')
+issue_regex: '(?i)(?:close[sd]?|fix(?:es)?|resolve[sd]?)\\s+#(?P<num>\\d+)'

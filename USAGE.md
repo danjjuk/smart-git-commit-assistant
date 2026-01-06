@@ -26,6 +26,30 @@
 
 ### Generate Commit Messages
 
+### Generating commit messages, PR descriptions and changelogs
+
+New generation commands let you create:
+- Full conventional commit messages (header, body, footer)
+- PR descriptions (title, summary, changes, testing notes, related issues)
+- Changelog entries grouped by commit type
+
+Example usage:
+
+```sh
+# Suggest a commit message from staged changes
+sgca generate commit
+
+# Generate a PR body from the last 5 commits
+sgca generate pr --from-commits HEAD~5..HEAD
+
+# Emit an "Unreleased" changelog section since the last tag
+sgca generate changelog --since-tag v1.2.0
+```
+
+These behaviors are configurable via `.sgca.yml` using `commit_template`, `pr_template`, and `changelog_template`.
+
+## Generate Commit Messages
+
 1. **Stage your changes:**
    ```sh
    git add src/feature.rs tests/feature_test.rs

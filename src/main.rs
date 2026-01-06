@@ -1,14 +1,10 @@
 use anyhow::Result;
 use clap::Parser;
 
-mod cli;
+use sgca::cli::{Cli, Command};
+
 mod commit;
 mod lint;
-pub mod diff_parser;
-pub mod config;
-pub mod classifier;
-
-use cli::{Cli, Command};
 
 fn main() -> Result<()> {
     let cli = Cli::parse();
@@ -16,6 +12,7 @@ fn main() -> Result<()> {
     match cli.command {
         Command::Commit => commit::run()?,
         Command::Lint => lint::run()?,
+        Command::Generate(args) => sgca::generate::run(&args.mode)?,
     }
 
     Ok(())
