@@ -1,5 +1,5 @@
-use crate::config::load_config;
-use crate::diff_parser::{get_staged_diff, generate_grouped_suggestions};
+use sgca::config::load_config;
+use sgca::diff_parser::{get_staged_diff, generate_grouped_suggestions};
 use anyhow::Result;
 
 pub fn run() -> Result<()> {

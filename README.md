@@ -20,6 +20,25 @@ A privacy-first, local tool that generates perfect commit messages based on your
 
 ## Quick Start
 
+### Generating commit messages, PR descriptions and changelogs
+
+You can generate full commit messages, PR descriptions, or changelog entries from your changes or commit history. Example commands (future features):
+
+```sh
+# Suggest a full commit message from staged changes
+sgca generate commit
+
+# Generate a PR description (title + body) based on a set of commits or a diff
+sgca generate pr --from-commits HEAD~5..HEAD
+
+# Generate an "Unreleased" changelog section from commits since the last tag
+sgca generate changelog --since-tag v1.2.0
+```
+
+Templates for these outputs can be customised in `.sgca.yml` using `commit_template`, `pr_template` and `changelog_template`.
+
+## Quick Start
+
 ### Prerequisites
 - Rust 1.70+ (https://rustup.rs/)
 - Git 2.0+

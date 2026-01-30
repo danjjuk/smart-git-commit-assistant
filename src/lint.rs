@@ -3,7 +3,7 @@ use regex::Regex;
 use std::env;
 use std::fs;
 
-use crate::config::{load_config, Config};
+use sgca::config::{load_config, Config};
 
 /// Run the lint checks. This will attempt to read a commit message from:
 ///  - file indicated by `SGCA_COMMIT_MSG_FILE` env var (if set),

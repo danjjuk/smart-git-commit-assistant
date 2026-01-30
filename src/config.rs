@@ -19,6 +19,25 @@ pub struct Config {
     pub docs_paths: Option<Vec<String>>,
     pub ci_paths: Option<Vec<String>>,
     pub build_paths: Option<Vec<String>>,
+
+    // Generation templates and options
+    pub commit_template: Option<String>,
+    pub pr_template: Option<String>,
+    pub changelog_template: Option<String>,
+
+    // Changelog options
+    pub changelog_grouping: Option<Vec<String>>,
+    pub changelog_filename: Option<String>,
+    pub changelog_unreleased_title: Option<String>,
+    pub default_changelog_since: Option<String>,
+
+    // Generation tuning
+    pub generation_model: Option<String>,
+    pub generation_temperature: Option<f32>,
+    pub generation_max_tokens: Option<usize>,
+
+    // Issue extraction
+    pub issue_regex: Option<String>,
 }
 
 impl Default for Config {
@@ -35,6 +54,52 @@ impl Default for Config {
             docs_paths: Some(vec![".md".into(), ".txt".into(), "doc/".into(), "README".into()]),
             ci_paths: Some(vec![".github/workflows/".into(), ".gitlab-ci".into(), "Jenkinsfile".into(), ".circleci".into(), "travis".into(), ".drone".into(), "azure-pipelines".into(), ".azure-pipelines/".into()]),
             build_paths: Some(vec!["Cargo.toml".into(), "package.json".into(), "Makefile".into(), "build.gradle".into(), "pom.xml".into(), "setup.py".into(), ".lock".into()]),
+
+            // Default templates (these are simple examples; users can override in .sgca.yml)
+            commit_template: Some(r#"{{type}}{{#scope}}({{scope}}){{/scope}}{{#breaking}}!{{/breaking}}: {{summary}}
+
+{{body}}
+
+{{footer}}"#.into()),
+
+            pr_template: Some(r#"# {{title}}
+
+## Summary
+
+{{summary}}
+
+## Changes
+
+{{changes}}
+
+## Testing
+
+{{testing}}
+
+## Related Issues
+
+{{issues}}"#.into()),
+
+            changelog_template: Some(r#"## {{unreleased_title}}
+
+{{#groups}}
+### {{name}}
+
+{{#items}}
+- {{summary}} ({{commit}})
+{{/items}}
+{{/groups}}"#.into()),
+
+            changelog_grouping: Some(vec!["feat".into(), "fix".into(), "perf".into(), "docs".into(), "chore".into()]),
+            changelog_filename: Some("CHANGELOG.md".into()),
+            changelog_unreleased_title: Some("Unreleased".into()),
+            default_changelog_since: Some("last-tag".into()),
+
+            generation_model: Some("default-model".into()),
+            generation_temperature: Some(0.2),
+            generation_max_tokens: Some(1024),
+
+            issue_regex: Some(r"(?i)(?:close[sd]?|fix(?:es)?|resolve[sd]?)\s+#(?P<num>\d+)".into()),
         }
     }
 }
